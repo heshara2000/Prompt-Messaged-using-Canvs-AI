@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Neon Space Survival</title>
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: black;
+    font-family: monospace;
+    color: white;
+}
+canvas { display: block; }
+#ui {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 18px;
+}
+#gameOver {
+    position: absolute;
+    top: 50%;
+    width: 100%;
+    text-align: center;
+    font-size: 40px;
+    transform: translateY(-50%);
+    color: #ff00ff;
+    text-shadow: 0 0 20px #ff00ff;
+}
+</style>
+</head>
+<body>
+
+<div id="ui"></div>
+<div id="gameOver"></div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let keys = {};
+let stars = [];
+let redEnemies = [];
+let pinkEnemies = [];
+let gameOver = false;
+let score = 0;
+let level = 1;
+let orbitAngle = 0;
+let basePinkSpeed = 1;
+
+document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+    if (gameOver && e.key.toLowerCase() === "r") restart();
+});
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// PLAYER (White Square)
+const player = {
+    x: canvas.width/2,
+    y: canvas.height/2,
+    size: 30,
+    speed: 6
+};
+
+// STARFIELD
+for (let i = 0; i < 200; i++) {
+    stars.push({
+        x: Math.random()*canvas.width,
+        y: Math.random()*canvas.height,
+        size: Math.random()*2,
+        speed: Math.random()*1.5
+    });
+}
+
+function spawnRed() {
+    redEnemies.push({
+        x: Math.random()*canvas.width,
+        y: -40,
+        size: 40,
+        speed: 2 + level * 0.3
+    });
+}
+
+function spawnPink() {
+    pinkEnemies.push({
+        x: Math.random()*canvas.width,
+        y: -40,
+        size: 25,
+        speed: basePinkSpeed
+    });
+}
+
+setInterval(() => { if(!gameOver) spawnRed(); }, 2000);
+setInterval(() => { if(!gameOver) spawnPink(); }, 1000);
+
+function update() {
+    if (gameOver) return;
+
+    score++;
+
+    if (score % 500 === 0) {
+        level++;
+        basePinkSpeed += 0.5;
+    }
+
+    // Player Movement
+    if (keys["ArrowUp"]) player.y -= player.speed;
+    if (keys["ArrowDown"]) player.y += player.speed;
+    if (keys["ArrowLeft"]) player.x -= player.speed;
+    if (keys["ArrowRight"]) player.x += player.speed;
+
+    player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
+    player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+
+    redEnemies.forEach(e => e.y += e.speed);
+    pinkEnemies.forEach(p => p.y += p.speed);
+
+    redEnemies.forEach(e => {
+        if (collision(player, e)) endGame();
+    });
+
+    pinkEnemies.forEach(p => {
+        if (collision(player, p)) endGame();
+    });
+
+    stars.forEach(s => {
+        s.y += s.speed;
+        if (s.y > canvas.height) s.y = 0;
+    });
+
+    orbitAngle += 0.01;
+}
+
+function collision(a,b){
+    return a.x < b.x + b.size &&
+           a.x + a.size > b.x &&
+           a.y < b.y + b.size &&
+           a.y + a.size > b.y;
+}
+
+function endGame(){
+    gameOver = true;
+    document.getElementById("gameOver").innerHTML =
+        "GAME OVER<br>Score: " + score +
+        "<br>Level Reached: " + level +
+        "<br><br>Press R to Restart";
+}
+
+function restart(){
+    score = 0;
+    level = 1;
+    basePinkSpeed = 1;
+    redEnemies = [];
+    pinkEnemies = [];
+    gameOver = false;
+    document.getElementById("gameOver").innerHTML = "";
+}
+
+function drawStars(){
+    ctx.fillStyle = "white";
+    stars.forEach(s => ctx.fillRect(s.x, s.y, s.size, s.size));
+}
+
+function drawOrbits(){
+    ctx.save();
+    ctx.translate(canvas.width/2, canvas.height/2);
+    ctx.rotate(orbitAngle);
+
+    for(let i=1;i<=3;i++){
+        ctx.beginPath();
+        ctx.arc(0,0,150*i,0,Math.PI*2);
+        ctx.strokeStyle="rgba(0,255,255,0.2)";
+        ctx.shadowBlur=20;
+        ctx.shadowColor="#00ffff";
+        ctx.stroke();
+        ctx.shadowBlur=0;
+    }
+    ctx.restore();
+}
+
+function draw(){
+    ctx.fillStyle="rgba(0,0,0,0.4)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    drawStars();
+    drawOrbits();
+
+    // Player
+    ctx.fillStyle="white";
+    ctx.shadowBlur=20;
+    ctx.shadowColor="white";
+    ctx.fillRect(player.x,player.y,player.size,player.size);
+    ctx.shadowBlur=0;
+
+    // Red Enemies
+    ctx.fillStyle="red";
+    redEnemies.forEach(e => ctx.fillRect(e.x,e.y,e.size,e.size));
+
+    // Pink Enemies
+    ctx.fillStyle="pink";
+    pinkEnemies.forEach(p => ctx.fillRect(p.x,p.y,p.size,p.size));
+
+    document.getElementById("ui").innerHTML =
+        "Score: " + score +
+        " | Level: " + level;
+}
+
+function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
